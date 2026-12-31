@@ -2,6 +2,15 @@
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+try { [System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException) } catch {}
+[System.Windows.Forms.Application]::add_ThreadException({
+  param($sender,$e)
+  try {
+    $logDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+    if (-not $logDir) { $logDir = $env:TEMP }
+    ($e.Exception | Out-String) | Out-File -FilePath (Join-Path $logDir 'error.log') -Encoding UTF8 -Append
+  } catch {}
+})
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $configPath = Join-Path $scriptDir 'config.json'
@@ -82,7 +91,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.9'
+$script:WorkbenchVersion = '1.1.10'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -1783,16 +1792,21 @@ function Show-CheckinSetup {
     $c=New-Object System.Windows.Forms.$type; $c.Text=$txt
     $c.Location=New-Object System.Drawing.Point($x,$y); $c.Size=New-Object System.Drawing.Size($w,$h)
     if($type -eq 'Button'){$c.FlatStyle='Flat'}
+    try { $c.AutoSize=$false } catch {}
     $parent.Controls.Add($c); return $c
   }
-  $verTip = "当前版本 v$script:WorkbenchVersion，已是新版本。左边主端，右边客端，鼠标放上去看。"
+  $verTip = "当前版本 v$script:WorkbenchVersion，已是新版本。鼠标放上去看。"
   if ($script:UpdatePending -and $script:RemoteVersion) { $verTip = "当前版本 v$script:WorkbenchVersion，有新版本 v$script:RemoteVersion，正在自动更新，不用点。" }
   $tip=Mk Label $verTip 24 14 720 26 $dlg; $tip.TextAlign='MiddleCenter'
   if ($script:UpdatePending) {
     $dlg.Add_Shown({
-      $ut = New-Object System.Windows.Forms.Timer; $ut.Interval = 900
-      $ut.Add_Tick({ $ut.Stop(); $script:ApplyUpdateNow = $true; Test-WorkbenchUpdate })
-      $ut.Start()
+      if ($script:updateTimer) { try { $script:updateTimer.Stop(); $script:updateTimer.Dispose() } catch {} }
+      $script:updateTimer = New-Object System.Windows.Forms.Timer; $script:updateTimer.Interval = 900
+      $script:updateTimer.Add_Tick({
+        try { if ($script:updateTimer) { $script:updateTimer.Stop(); $script:updateTimer.Dispose(); $script:updateTimer = $null } } catch {}
+        $script:ApplyUpdateNow = $true; Test-WorkbenchUpdate
+      })
+      $script:updateTimer.Start()
     })
   }
   $masterHead=Mk Button '主端' 24 48 352 52 $dlg
@@ -1802,8 +1816,8 @@ function Show-CheckinSetup {
   $clientPanel=Mk Panel '' 388 112 352 380 $dlg; $clientPanel.BackColor=[System.Drawing.Color]::FromArgb(32,44,78)
   $blue=[System.Drawing.Color]::FromArgb(37,99,235); $grey=[System.Drawing.Color]::FromArgb(51,65,85)
   $script:loginSide='master'
-  $showMaster={ $script:loginSide='master'; $masterPanel.Visible=$true; $clientPanel.Visible=$true; $masterHead.BackColor=$blue; $clientHead.BackColor=$grey; foreach($c in $masterPanel.Controls){$c.Enabled=$true}; foreach($c in $clientPanel.Controls){$c.Enabled=$false} }
-  $showClient={ $script:loginSide='client'; $masterPanel.Visible=$true; $clientPanel.Visible=$true; $clientHead.BackColor=$blue; $masterHead.BackColor=$grey; foreach($c in $clientPanel.Controls){$c.Enabled=$true}; foreach($c in $masterPanel.Controls){$c.Enabled=$false} }
+  $showMaster={ $script:loginSide='master'; $masterPanel.Visible=$true; $clientPanel.Visible=$true; $masterHead.BackColor=$blue; $clientHead.BackColor=$grey; foreach($c in $masterPanel.Controls){$c.Enabled=$true}; foreach($c in $clientPanel.Controls){$c.Enabled=$false} }.GetNewClosure()
+  $showClient={ $script:loginSide='client'; $masterPanel.Visible=$true; $clientPanel.Visible=$true; $clientHead.BackColor=$blue; $masterHead.BackColor=$grey; foreach($c in $clientPanel.Controls){$c.Enabled=$true}; foreach($c in $masterPanel.Controls){$c.Enabled=$false} }.GetNewClosure()
   $masterHead.Add_MouseEnter($showMaster); $masterHead.Add_Click($showMaster); $masterPanel.Add_MouseEnter($showMaster)
   $clientHead.Add_MouseEnter($showClient); $clientHead.Add_Click($showClient); $clientPanel.Add_MouseEnter($showClient)
   [void](Mk Label "主端不用填邀请码。`r`n只生成邀请码。" 20 16 312 52 $masterPanel)
@@ -1843,8 +1857,15 @@ function Show-CheckinSetup {
     try{Save-Config $config}catch{}
     $script:loggedIn=$true; $dlg.Tag=@($nm,$cd);$dlg.DialogResult='OK';$dlg.Close()
   })
+  # 左右输入框严格同高对齐：邮箱/名字一排，密码/邀请码一排
+  foreach($pair in @(@($emBox,$nameBox,106),@($pwBox,$codeBox,180))){
+    foreach($box in @($pair[0],$pair[1])){ $box.AutoSize=$false; $box.Location=New-Object System.Drawing.Point(20,$pair[2]); $box.Height=34 }
+  }
+  $emBox.Width=312; $nameBox.Width=312; $pwBox.Width=252; $codeBox.Width=252
+  $pwEye.Location=New-Object System.Drawing.Point(280,180); $pwEye.Size=New-Object System.Drawing.Size(52,34)
+  $codeEye.Location=New-Object System.Drawing.Point(280,180); $codeEye.Size=New-Object System.Drawing.Size(52,34)
   & $showMaster
-  if($dlg.ShowDialog() -eq 'OK' -and $dlg.Tag[0] -and $dlg.Tag[1]){
+  if($dlg.ShowDialog() -eq 'OK' -and $dlg.Tag -and $dlg.Tag[0] -and $dlg.Tag[1]){
     foreach($pair in @(@('checkinName',$dlg.Tag[0]),@('inviteCode',$dlg.Tag[1]))){
       if($config.PSObject.Properties[$pair[0]]){$config.($pair[0])=$pair[1]}else{$config|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1]}
     }
