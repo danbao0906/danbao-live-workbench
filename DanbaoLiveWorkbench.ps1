@@ -92,7 +92,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.13'
+$script:WorkbenchVersion = '1.1.14'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -130,30 +130,50 @@ function Test-WorkbenchUpdate {
 }
 Test-WorkbenchUpdate
 
-# 每次打开修复桌面快捷方式：照片图标 + 正确路径，避免白图标双击打不开
+# 每次打开修复桌面/自启动快捷方式：照片图标 + 双击能开
+# 快捷方式参数和图标路径只用纯英文：启动路径用 EncodedCommand 编码（中文安装目录/中文用户名也不会变问号），图标复制到 Public 英文目录
 try {
-  $desktop = [Environment]::GetFolderPath('Desktop')
-  $icoPath = Join-Path $scriptDir 'workbench.ico'
-  if (-not (Test-Path $icoPath)) { $icoPath = Join-Path $scriptDir '蛋抱工作台.ico' }
-  if (-not (Test-Path $icoPath)) { $icoPath = Join-Path $scriptDir '蛋抱直播工作台.ico' }
+  $desktopDir = [Environment]::GetFolderPath('Desktop')
+  $startupDir = [Environment]::GetFolderPath('Startup')
+  $icoSrc = Join-Path $scriptDir 'workbench.ico'
+  if (-not (Test-Path $icoSrc)) { $icoSrc = Join-Path $scriptDir '蛋抱工作台.ico' }
+  if (-not (Test-Path $icoSrc)) { $icoSrc = Join-Path $scriptDir '蛋抱直播工作台.ico' }
+  $publicRoot = $env:PUBLIC
+  if (-not $publicRoot) { $publicRoot = 'C:\Users\Public' }
+  $iconDir = Join-Path $publicRoot 'DanbaoWorkbench'
+  $iconPath = Join-Path $iconDir 'workbench.ico'
+  if (Test-Path $icoSrc) {
+    try {
+      if (-not (Test-Path $iconDir)) { [void][IO.Directory]::CreateDirectory($iconDir) }
+      Copy-Item $icoSrc $iconPath -Force
+    } catch { $iconPath = $icoSrc }
+  } else { $iconPath = $null }
+  if ($iconPath -and $iconPath -match '[^\x00-\x7F]') { $iconPath = $null }
+  $workDir = 'C:\Windows'
+  if ($iconDir -notmatch '[^\x00-\x7F]' -and (Test-Path $iconDir)) { $workDir = $iconDir }
+  $selfPathEsc = $MyInvocation.MyCommand.Path -replace "'", "''"
+  $launch = "& '" + $selfPathEsc + "'"
+  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($launch))
+  $lnkArgs = '-NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + $enc
   $shell = New-Object -ComObject WScript.Shell
-  $fso = New-Object -ComObject Scripting.FileSystemObject
-  # 快捷方式内部按旧编码存参数，中文路径会变问号导致白图标打不开；改用英文短路径
-  $selfShort = $fso.GetFile($MyInvocation.MyCommand.Path).ShortPath
-  $dirShort = $fso.GetFolder($scriptDir).ShortPath
-  $icoShort = $null
-  if (Test-Path $icoPath) { $icoShort = $fso.GetFile($icoPath).ShortPath }
-  if ($selfShort -match '[^\x00-\x7F]') { throw 'short path not ascii' }
-  foreach ($lnkName in @('蛋抱工作台.lnk','蛋抱直播工作台.lnk')) {
-    $lnkPath = Join-Path $desktop $lnkName
-    if ($lnkName -eq '蛋抱直播工作台.lnk' -and -not (Test-Path $lnkPath)) { continue }
+  $lnkTargets = @()
+  if ($desktopDir) {
+    $lnkTargets += (Join-Path $desktopDir '蛋抱工作台.lnk')
+    $oldLnk = Join-Path $desktopDir '蛋抱直播工作台.lnk'
+    if (Test-Path $oldLnk) { $lnkTargets += $oldLnk }
+  }
+  if ($startupDir) {
+    $startLnk = Join-Path $startupDir '蛋抱工作台.lnk'
+    if (Test-Path $startLnk) { $lnkTargets += $startLnk }
+  }
+  foreach ($lnkPath in $lnkTargets) {
     $lnk = $shell.CreateShortcut($lnkPath)
     $lnk.TargetPath = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
-    $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $selfShort + '"'
+    $lnk.Arguments = $lnkArgs
     $lnk.WindowStyle = 1
-    $lnk.WorkingDirectory = $dirShort
+    $lnk.WorkingDirectory = $workDir
     $lnk.Description = 'Danbao Workbench'
-    if ($icoShort -and $icoShort -notmatch '[^\x00-\x7F]') { $lnk.IconLocation = "$icoShort,0" }
+    if ($iconPath) { $lnk.IconLocation = "$iconPath,0" }
     $lnk.Save()
   }
 } catch {}
