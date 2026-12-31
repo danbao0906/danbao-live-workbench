@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.3'
+$script:WorkbenchVersion = '1.1.4'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -1962,9 +1962,32 @@ function Show-MasterPanel {
   $dlg.Controls.Add($resumeBtn)
   $inviteBtn = New-Object System.Windows.Forms.Button
   $inviteBtn.Text = '生成邀请码'; $inviteBtn.Location = New-Object System.Drawing.Point(24,552); $inviteBtn.Size = New-Object System.Drawing.Size(220,48); $inviteBtn.FlatStyle = 'Flat'
+  $script:lastInviteCode = ''
+  $inviteBox = New-Object System.Windows.Forms.TextBox
+  $inviteBox.Location = New-Object System.Drawing.Point(264,552); $inviteBox.Size = New-Object System.Drawing.Size(220,48)
+  $inviteBox.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 16, [System.Drawing.FontStyle]::Bold)
+  $inviteBox.ReadOnly = $true; $inviteBox.Text = '邀请码在这里'
+  $dlg.Controls.Add($inviteBox)
+  $copyInviteBtn = New-Object System.Windows.Forms.Button
+  $copyInviteBtn.Text = '复制邀请码'; $copyInviteBtn.Location = New-Object System.Drawing.Point(504,552); $copyInviteBtn.Size = New-Object System.Drawing.Size(220,48); $copyInviteBtn.FlatStyle = 'Flat'
+  $copyInviteBtn.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 14, [System.Drawing.FontStyle]::Bold)
+  $copyInviteBtn.Enabled = $false
+  $copyInviteBtn.Add_Click({
+    if ($script:lastInviteCode) {
+      [System.Windows.Forms.Clipboard]::SetText([string]$script:lastInviteCode)
+      $countLabel.Text = "邀请码已复制：$script:lastInviteCode，可以粘贴发给对方了。"
+    }
+  })
+  $dlg.Controls.Add($copyInviteBtn)
   $inviteBtn.Add_Click({
     $code = Invoke-SupabaseRpc 'master_create_invite' @{ p_email = $emBox.Text.Trim(); p_password = $pwBox.Text }
-    if ($code) { [void][System.Windows.Forms.MessageBox]::Show("邀请码：$code`r`n一人一码，用过就绑那台电脑。把这个码发给对方。", '邀请码') }
+    if ($code) {
+      $script:lastInviteCode = [string]$code
+      $inviteBox.Text = [string]$code
+      $copyInviteBtn.Enabled = $true
+      [System.Windows.Forms.Clipboard]::SetText([string]$code)
+      $countLabel.Text = "邀请码：$code，已自动复制。一人一码，用过就绑那台电脑。也可以点「复制邀请码」再复制一次。"
+    }
     else { $countLabel.Text = '生成失败：邮箱或密码不对，或连不上服务器。' }
   })
   $dlg.Controls.Add($inviteBtn)
