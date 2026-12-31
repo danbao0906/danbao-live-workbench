@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.5'
+$script:WorkbenchVersion = '1.1.6'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -1799,7 +1799,9 @@ function Show-CheckinSetup {
   [void](Mk Label '填邮箱' 20 78 312 26 $masterPanel)
   $emBox=Mk TextBox '' 20 106 312 34 $masterPanel; if($config.PSObject.Properties['masterEmail']){$emBox.Text=[string]$config.masterEmail}
   [void](Mk Label '填密码' 20 152 312 26 $masterPanel)
-  $pwBox=Mk TextBox '' 20 180 312 34 $masterPanel; $pwBox.UseSystemPasswordChar=$true
+  $pwBox=Mk TextBox '' 20 180 252 34 $masterPanel; $pwBox.UseSystemPasswordChar=$true
+  $pwEye=Mk Button '显示' 280 180 52 34 $masterPanel
+  $pwEye.Add_Click({ if($pwBox.UseSystemPasswordChar){$pwBox.UseSystemPasswordChar=$false;$pwEye.Text='隐藏'}else{$pwBox.UseSystemPasswordChar=$true;$pwEye.Text='显示'} })
   $skip=Mk Button '我是主端' 20 236 312 48 $masterPanel; $skip.BackColor=$blue; $skip.ForeColor=[System.Drawing.Color]::White
   $skip.Add_Click({
     $rows=Invoke-SupabaseRpc 'master_list' @{p_email=$emBox.Text.Trim();p_password=$pwBox.Text}
@@ -1814,7 +1816,9 @@ function Show-CheckinSetup {
   [void](Mk Label '填名字' 20 104 312 26 $clientPanel)
   $nameBox=Mk TextBox '' 20 132 312 34 $clientPanel; if($config.PSObject.Properties['checkinName'] -and $config.checkinName -ne '主端'){$nameBox.Text=[string]$config.checkinName}
   [void](Mk Label '填邀请码' 20 178 312 26 $clientPanel)
-  $codeBox=Mk TextBox '' 20 206 312 34 $clientPanel
+  $codeBox=Mk TextBox '' 20 206 252 34 $clientPanel; $codeBox.UseSystemPasswordChar=$true
+  $codeEye=Mk Button '显示' 280 206 52 34 $clientPanel
+  $codeEye.Add_Click({ if($codeBox.UseSystemPasswordChar){$codeBox.UseSystemPasswordChar=$false;$codeEye.Text='隐藏'}else{$codeBox.UseSystemPasswordChar=$true;$codeEye.Text='显示'} })
   $ok=Mk Button '登录进入' 20 262 312 48 $clientPanel; $ok.BackColor=$blue; $ok.ForeColor=[System.Drawing.Color]::White
   $ok.Add_Click({
     $nm=$nameBox.Text.Trim(); $cd=$codeBox.Text.Trim()
