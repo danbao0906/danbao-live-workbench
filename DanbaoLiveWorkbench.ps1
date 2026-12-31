@@ -91,7 +91,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.10'
+$script:WorkbenchVersion = '1.1.11'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -129,19 +129,21 @@ function Test-WorkbenchUpdate {
 }
 Test-WorkbenchUpdate
 
-# 首次运行自动建桌面快捷方式（已有就不重复建，避免拖慢启动）
+# 每次打开修复桌面快捷方式：照片图标 + 正确路径，避免白图标双击打不开
 try {
   $desktop = [Environment]::GetFolderPath('Desktop')
-  $lnkPath = Join-Path $desktop '蛋抱直播工作台.lnk'
-  if (-not (Test-Path $lnkPath)) {
-    $shell = New-Object -ComObject WScript.Shell
+  $icoPath = Join-Path $scriptDir '蛋抱工作台.ico'
+  if (-not (Test-Path $icoPath)) { $icoPath = Join-Path $scriptDir '蛋抱直播工作台.ico' }
+  $shell = New-Object -ComObject WScript.Shell
+  foreach ($lnkName in @('蛋抱工作台.lnk','蛋抱直播工作台.lnk')) {
+    $lnkPath = Join-Path $desktop $lnkName
+    if ($lnkName -eq '蛋抱直播工作台.lnk' -and -not (Test-Path $lnkPath)) { continue }
     $lnk = $shell.CreateShortcut($lnkPath)
     $lnk.TargetPath = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
     $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $MyInvocation.MyCommand.Path + '"'
     $lnk.WindowStyle = 7
     $lnk.WorkingDirectory = $scriptDir
     $lnk.Description = '蛋抱工作台：一键开播、设备检查、参数备忘'
-    $icoPath = Join-Path $scriptDir '蛋抱直播工作台.ico'
     if (Test-Path $icoPath) { $lnk.IconLocation = "$icoPath,0" }
     $lnk.Save()
   }
