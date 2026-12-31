@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>蛋抱工作台主端</title>
+<style>body{font-family:-apple-system,'Microsoft YaHei',sans-serif;background:#181e34;color:#fff;margin:0;padding:20px}h1{font-size:26px}input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:0;font-size:17px;box-sizing:border-box}button{background:#2f6fed;color:#fff;font-weight:700}.card{background:#232b4a;border-radius:14px;padding:14px;margin:12px 0}.row{display:flex;gap:10px}.row button{flex:1}.pause{background:#c0392b}.resume{background:#27ae60}.muted{color:#b9c2e0}#lock{display:none;background:#401018;padding:24px;border-radius:14px;text-align:center}</style></head>
+<body><h1>蛋抱工作台主端</h1>
+<div id="lock"><h2>已被主端暂停</h2><p>请联系主端恢复。</p><button onclick="tick()">重新检查</button></div>
+<div id="main">
+<input id="email" placeholder="QQ邮箱" autocomplete="username">
+<input id="pw" type="password" placeholder="主端密码" autocomplete="current-password">
+<button onclick="login()">登录并刷新</button>
+<button onclick="invite()">生成邀请码（一人一码）</button>
+<p class="muted">别的电脑没有邀请码，联系QQ：1595379405</p>
+<p id="msg"></p><div id="list"></div>
+</div>
+<script>
+const URL_='https://ulyzjmdqumptrfgqckng.supabase.co',KEY='sb_publishable_v0KvKGilT--abrFnX3uczQ_8HxOQljL';
+let device=localStorage.getItem('device')||crypto.randomUUID();localStorage.setItem('device',device);
+email.value=localStorage.getItem('email')||'';
+async function rpc(fn,body){let r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r.json()}
+function cred(){return{p_email:email.value.trim(),p_password:pw.value}}
+async function tick(){if(!pw.value)return;try{let paused=await rpc('master_register_phone',{...cred(),p_device:device,p_name:'我的手机'});lock.style.display=paused?'block':'none';main.style.display=paused?'none':'block';if(!paused)await refresh()}catch(e){msg.textContent='登录失败或连不上服务器'}}
+async function login(){localStorage.setItem('email',email.value.trim());await tick()}
+async function refresh(){let rows=await rpc('master_list',cred());list.innerHTML='<p>共 '+rows.length+' 台</p>'+rows.map(r=>{let on=(Date.now()-new Date(r.last_seen))<90000;return `<div class="card"><b>${r.name}</b>（${r.kind=='phone'?'手机':'电脑'}）<br>${r.computer||''}｜版本 ${r.version||''}<br>${on?'在线':'离线'}｜最后报到 ${new Date(r.last_seen).toLocaleString()}<br>${r.paused?'已暂停':'正常'}<div class="row"><button class="pause" onclick="setP('${r.device_id}',true)">暂停</button><button class="resume" onclick="setP('${r.device_id}',false)">恢复</button></div></div>`}).join('')}
+async function setP(id,p){await rpc('master_set_paused',{...cred(),p_device:id,p_paused:p});await refresh()}
+async function invite(){try{let c=await rpc('master_create_invite',cred());msg.textContent='邀请码：'+c+'（一人一码，发给对方）'}catch(e){msg.textContent='生成失败，先登录'}}
+setInterval(tick,10000);
+</script></body></html>

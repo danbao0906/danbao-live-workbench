@@ -1,4 +1,4 @@
-﻿# 蛋抱直播工作台 - 一键开播 / 设备检查 / 参数备忘
+﻿# 蛋抱工作台 - 一键开播 / 设备检查 / 参数备忘
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.0.0'
+$script:WorkbenchVersion = '1.1.0'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -102,7 +102,7 @@ function Test-WorkbenchUpdate {
     $resp = Invoke-WebRequest -Uri "$script:UpdateBase/DanbaoLiveWorkbench.ps1" -UseBasicParsing -TimeoutSec 30
     $newCode = ([string]$resp.Content).TrimStart([char]0xFEFF)
     if ($newCode.Length -lt 50000) { return }
-    if ($newCode -notmatch '蛋抱直播工作台') { return }
+    if ($newCode -notmatch '蛋抱工作台') { return }
     if ($newCode -notmatch [regex]::Escape("WorkbenchVersion = '$remoteVersion'")) { return }
     $selfPath = $script:SelfPath
     if (-not $selfPath -or -not (Test-Path $selfPath)) { return }
@@ -129,7 +129,7 @@ try {
     $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $MyInvocation.MyCommand.Path + '"'
     $lnk.WindowStyle = 7
     $lnk.WorkingDirectory = $scriptDir
-    $lnk.Description = '蛋抱直播工作台：一键开播、设备检查、参数备忘'
+    $lnk.Description = '蛋抱工作台：一键开播、设备检查、参数备忘'
     $icoPath = Join-Path $scriptDir '蛋抱直播工作台.ico'
     if (Test-Path $icoPath) { $lnk.IconLocation = "$icoPath,0" }
     $lnk.Save()
@@ -138,7 +138,7 @@ try {
 # 不在每次打开时写配置文件；有改动或关闭时再保存，启动更快
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "蛋抱直播工作台 v$script:WorkbenchVersion"
+$form.Text = "蛋抱工作台 v$script:WorkbenchVersion"
 # 固定普通大小居中，关掉自动缩放：避免坐标被放大后按钮重叠（截图里乱套就是这个）
 $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None
 $script:workArea = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -172,7 +172,7 @@ try {
 } catch {}
 
 $title = New-Object System.Windows.Forms.Label
-$title.Text = "蛋抱直播工作台 v$script:WorkbenchVersion"
+$title.Text = "蛋抱工作台 v$script:WorkbenchVersion"
 $title.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 20, [System.Drawing.FontStyle]::Bold)
 $title.Location = New-Object System.Drawing.Point(24,12)
 $title.AutoSize = $true
@@ -323,7 +323,7 @@ function Apply-ProcessData($procRows, $force) {
       $lbl.ForeColor = if ($isRun) { $script:colorRunning } else { $script:colorStopped }
     }
   }
-  $selfItem = [pscustomobject]@{ display='蛋抱直播工作台'; process='__self__'; count=1; mem=[int64]0; hasWindow=$true; title='蛋抱直播工作台'; path=''; isSelf=$true }
+  $selfItem = [pscustomobject]@{ display='蛋抱工作台'; process='__self__'; count=1; mem=[int64]0; hasWindow=$true; title='蛋抱工作台'; path=''; isSelf=$true }
   $running = @($selfItem) + @($groupList)
   $script:lastRunningCount = $running.Count
   $script:lastRefreshAt = Get-Date
@@ -443,8 +443,8 @@ function Update-RunningPanel($running, $force) {
       if ($item.isSelf) { Queue-ButtonIcon $btn '__self__' (Join-Path $scriptDir '蛋抱直播工作台.ico') }
       elseif ($item.hasWindow -and $item.path) { Queue-ButtonIcon $btn $item.process $item.path }
       if ($item.isSelf) {
-        $btn.Tag = '蛋抱直播工作台'
-        $openAction = { param($sender) Start-AppByName '蛋抱直播工作台' $false | Out-Null }
+        $btn.Tag = '蛋抱工作台'
+        $openAction = { param($sender) Start-AppByName '蛋抱工作台' $false | Out-Null }
         Register-ClickBehavior $btn { param($sender) Get-AppInfo $sender } $openAction
         Add-AppContextMenu $btn
       } else {
@@ -592,8 +592,8 @@ function Stop-AppProcesses($app) {
   return (-not (Test-Running $app.process))
 }
 function Close-AppByName($name) {
-  if ($name -eq '蛋抱直播工作台') {
-    $ans = [System.Windows.Forms.MessageBox]::Show("确定关闭蛋抱直播工作台吗？`r`n关掉后工作台就退出了，其他软件不受影响。", '关闭程序', 'YesNo', 'Warning')
+  if ($name -eq '蛋抱工作台') {
+    $ans = [System.Windows.Forms.MessageBox]::Show("确定关闭蛋抱工作台吗？`r`n关掉后工作台就退出了，其他软件不受影响。", '关闭程序', 'YesNo', 'Warning')
     if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) { $form.Close() }
     return
   }
@@ -613,7 +613,7 @@ function Close-AppByName($name) {
   }
 }
 function Close-AppWindowByName($name) {
-  if ($name -eq '蛋抱直播工作台') {
+  if ($name -eq '蛋抱工作台') {
     $ans = [System.Windows.Forms.MessageBox]::Show("确定关闭工作台窗口吗？`r`n只收起窗口，工作台还在后台运行，点任务栏图标就能回来。", '关闭窗口', 'YesNo', 'Question')
     if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) { $form.WindowState = 'Minimized' }
     return
@@ -646,7 +646,7 @@ function Add-AppContextMenu($btn) {
     $name = $sender.Tag.origTag
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
     $menu.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 13)
-    if ($name -eq '蛋抱直播工作台') {
+    if ($name -eq '蛋抱工作台') {
       $closeWinItem = $menu.Items.Add('关闭窗口')
       $closeWinItem.Tag = $name
       $closeWinItem.Add_Click({ Close-AppWindowByName $this.Tag })
@@ -777,9 +777,9 @@ function Add-RunningContextMenu($btn) {
 }
 function Get-AppInfo($sender) {
   $name = $sender.Tag.origTag
-  if ($name -eq '蛋抱直播工作台') {
-    $text = "软件：蛋抱直播工作台（就是这个工作台自己）`r`n状态：已打开（运行中）`r`n所在文件夹：$scriptDir`r`n`r`n双击按钮把工作台带到前面。`r`n右键按钮：关闭窗口只收起窗口、工作台还在后台；关闭程序彻底退出工作台，关前会确认。"
-    return @{ title='蛋抱直播工作台 - 信息'; text=$text; url='' }
+  if ($name -eq '蛋抱工作台') {
+    $text = "软件：蛋抱工作台（就是这个工作台自己）`r`n状态：已打开（运行中）`r`n所在文件夹：$scriptDir`r`n`r`n双击按钮把工作台带到前面。`r`n右键按钮：关闭窗口只收起窗口、工作台还在后台；关闭程序彻底退出工作台，关前会确认。"
+    return @{ title='蛋抱工作台 - 信息'; text=$text; url='' }
   }
   $app = $config.apps | Where-Object { $_.name -eq $name } | Select-Object -First 1
   $url = ''
@@ -982,7 +982,7 @@ function Show-NotInstalled($app) {
   return '未安装'
 }
 function Start-AppByName($name, $skipIfRunning) {
-  if ($name -eq '蛋抱直播工作台') {
+  if ($name -eq '蛋抱工作台') {
     try { $form.WindowState = 'Normal'; $form.Show(); $form.Activate() } catch {}
     return '已打开'
   }
@@ -1752,6 +1752,193 @@ function Show-HardwareInfo {
 }
 Add-ActionButton '硬件信息' 24 0 160 { Show-HardwareInfo } "功能：硬件信息`r`n一句话总结这台电脑直播、剪辑、AI够不够用，再分卡片看处理器、显卡、内存、硬盘、显示器、系统，全中文。`r`n`r`n点「打开」查看，双击按钮也可以直接查看。" | Out-Null
 
+# ===== 主端管理：每30秒自动报到；暂停30秒内生效 =====
+# Supabase 地址和公开钥匙（anon key）填好后才启用；管理钥匙（service_role）绝不写进代码
+$script:SupabaseUrl = 'https://ulyzjmdqumptrfgqckng.supabase.co'
+$script:SupabaseAnonKey = 'sb_publishable_v0KvKGilT--abrFnX3uczQ_8HxOQljL'
+function Invoke-SupabaseRpc($fn, $body) {
+  if (-not $script:SupabaseUrl -or -not $script:SupabaseAnonKey) { return $null }
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $headers = @{ apikey = $script:SupabaseAnonKey; Authorization = "Bearer $script:SupabaseAnonKey" }
+    $json = $body | ConvertTo-Json -Depth 5
+    return Invoke-RestMethod -Uri "$script:SupabaseUrl/rest/v1/rpc/$fn" -Method Post -Headers $headers -ContentType 'application/json' -Body $json -TimeoutSec 8
+  } catch { return $null }
+}
+function Get-DeviceId {
+  if ($config.PSObject.Properties['deviceId'] -and $config.deviceId) { return [string]$config.deviceId }
+  $id = [guid]::NewGuid().ToString()
+  if ($config.PSObject.Properties['deviceId']) { $config.deviceId = $id } else { $config | Add-Member -NotePropertyName deviceId -NotePropertyValue $id }
+  try { Save-Config $config } catch {}
+  return $id
+}
+function Show-CheckinSetup {
+  $dlg = New-Object System.Windows.Forms.Form
+  $dlg.Text = '第一次使用：填名字和邀请码'
+  $dlg.Size = New-Object System.Drawing.Size(460,300)
+  $dlg.StartPosition = 'CenterParent'
+  $dlg.BackColor = [System.Drawing.Color]::FromArgb(24,30,52)
+  $dlg.ForeColor = [System.Drawing.Color]::White
+  $dlg.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 12)
+  $lb = New-Object System.Windows.Forms.Label
+  $lb.Text = "填你的名字和主端给的邀请码。`r`n没有邀请码联系QQ：1595379405`r`n只报到名字、电脑名、版本号，不传文件和屏幕。"
+  $lb.Location = New-Object System.Drawing.Point(24,18); $lb.Size = New-Object System.Drawing.Size(400,70)
+  $dlg.Controls.Add($lb)
+  $nameBox = New-Object System.Windows.Forms.TextBox
+  $nameBox.Location = New-Object System.Drawing.Point(24,100); $nameBox.Size = New-Object System.Drawing.Size(400,32)
+  $dlg.Controls.Add($nameBox)
+  $codeBox = New-Object System.Windows.Forms.TextBox
+  $codeBox.Location = New-Object System.Drawing.Point(24,146); $codeBox.Size = New-Object System.Drawing.Size(400,32)
+  $dlg.Controls.Add($codeBox)
+  $ok = New-Object System.Windows.Forms.Button
+  $ok.Text = '保存'; $ok.Location = New-Object System.Drawing.Point(24,200); $ok.Size = New-Object System.Drawing.Size(180,44); $ok.FlatStyle = 'Flat'
+  $ok.Add_Click({ $dlg.Tag = @($nameBox.Text.Trim(), $codeBox.Text.Trim()); $dlg.DialogResult = 'OK'; $dlg.Close() })
+  $dlg.Controls.Add($ok)
+  $skip = New-Object System.Windows.Forms.Button
+  $skip.Text = '先跳过'; $skip.Location = New-Object System.Drawing.Point(244,200); $skip.Size = New-Object System.Drawing.Size(180,44); $skip.FlatStyle = 'Flat'
+  $skip.Add_Click({ $dlg.DialogResult = 'Cancel'; $dlg.Close() })
+  $dlg.Controls.Add($skip)
+  if ($dlg.ShowDialog($form) -eq 'OK' -and $dlg.Tag[0] -and $dlg.Tag[1]) {
+    foreach ($pair in @(@('checkinName',$dlg.Tag[0]), @('inviteCode',$dlg.Tag[1]))) {
+      if ($config.PSObject.Properties[$pair[0]]) { $config.($pair[0]) = $pair[1] } else { $config | Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1] }
+    }
+    try { Save-Config $config } catch {}
+    return $true
+  }
+  return $false
+}
+function Set-PausedOverlay($paused) {
+  if ($paused) {
+    if (-not $script:pauseOverlay) {
+      $script:pauseOverlay = New-Object System.Windows.Forms.Panel
+      $script:pauseOverlay.BackColor = [System.Drawing.Color]::FromArgb(40,16,24)
+      $script:pauseOverlay.Dock = 'Fill'
+      $pl = New-Object System.Windows.Forms.Label
+      $pl.Text = "已被主端暂停`r`n请联系主端恢复后，点下面按钮重新检查。"
+      $pl.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 22, [System.Drawing.FontStyle]::Bold)
+      $pl.ForeColor = [System.Drawing.Color]::White
+      $pl.TextAlign = 'MiddleCenter'; $pl.Dock = 'Top'; $pl.Height = 220
+      $script:pauseOverlay.Controls.Add($pl)
+      $rb = New-Object System.Windows.Forms.Button
+      $rb.Text = '重新检查'; $rb.Size = New-Object System.Drawing.Size(240,56)
+      $rb.Location = New-Object System.Drawing.Point(420,260); $rb.FlatStyle = 'Flat'
+      $rb.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 16, [System.Drawing.FontStyle]::Bold)
+      $rb.Add_Click({ Invoke-Checkin $true })
+      $script:pauseOverlay.Controls.Add($rb)
+      $form.Controls.Add($script:pauseOverlay)
+    }
+    $script:pauseOverlay.Visible = $true
+    $script:pauseOverlay.BringToFront()
+  } elseif ($script:pauseOverlay) {
+    $script:pauseOverlay.Visible = $false
+  }
+}
+function Invoke-Checkin($force) {
+  if (-not $script:SupabaseUrl -or -not $script:SupabaseAnonKey) { return }
+  $name = $null; $code = $null
+  if ($config.PSObject.Properties['checkinName']) { $name = [string]$config.checkinName }
+  if ($config.PSObject.Properties['inviteCode']) { $code = [string]$config.inviteCode }
+  if (-not $name -or -not $code) {
+    if (-not (Show-CheckinSetup)) { return }
+    $name = [string]$config.checkinName; $code = [string]$config.inviteCode
+  }
+  $res = Invoke-SupabaseRpc 'checkin' @{ p_device = (Get-DeviceId); p_name = $name; p_computer = $env:COMPUTERNAME; p_version = $script:WorkbenchVersion; p_invite = $code }
+  if ($null -ne $res) { Set-PausedOverlay ([bool]$res) }
+}
+function Start-Checkin {
+  Invoke-Checkin $false
+  if (-not $script:checkinTimer) {
+    $script:checkinTimer = New-Object System.Windows.Forms.Timer
+    $script:checkinTimer.Interval = 30000
+    $script:checkinTimer.Add_Tick({ Invoke-Checkin $false })
+    $script:checkinTimer.Start()
+  }
+}
+function Show-MasterPanel {
+  if (-not $script:SupabaseUrl -or -not $script:SupabaseAnonKey) {
+    [void][System.Windows.Forms.MessageBox]::Show('主端还没配置服务器。配置好后这里能看谁在用、暂停和恢复。', '主端管理')
+    return
+  }
+  $dlg = New-Object System.Windows.Forms.Form
+  $dlg.Text = '主端管理'
+  $dlg.Size = New-Object System.Drawing.Size(760,660)
+  $dlg.StartPosition = 'CenterParent'
+  $dlg.BackColor = [System.Drawing.Color]::FromArgb(24,30,52)
+  $dlg.ForeColor = [System.Drawing.Color]::White
+  $dlg.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 12)
+  $pwLabel = New-Object System.Windows.Forms.Label
+  $emLabel = New-Object System.Windows.Forms.Label
+  $emLabel.Text = 'QQ邮箱'; $emLabel.Location = New-Object System.Drawing.Point(24,20); $emLabel.AutoSize = $true
+  $dlg.Controls.Add($emLabel)
+  $emBox = New-Object System.Windows.Forms.TextBox
+  if ($config.PSObject.Properties['masterEmail']) { $emBox.Text = [string]$config.masterEmail }
+  $emBox.Location = New-Object System.Drawing.Point(110,16); $emBox.Size = New-Object System.Drawing.Size(240,32)
+  $dlg.Controls.Add($emBox)
+  $pwLabel = New-Object System.Windows.Forms.Label
+  $pwLabel.Text = '密码'; $pwLabel.Location = New-Object System.Drawing.Point(366,20); $pwLabel.AutoSize = $true
+  $dlg.Controls.Add($pwLabel)
+  $pwBox = New-Object System.Windows.Forms.TextBox
+  $pwBox.UseSystemPasswordChar = $true
+  $pwBox.Location = New-Object System.Drawing.Point(430,16); $pwBox.Size = New-Object System.Drawing.Size(220,32)
+  $dlg.Controls.Add($pwBox)
+  $countLabel = New-Object System.Windows.Forms.Label
+  $countLabel.Text = '用QQ邮箱和密码登录。点刷新看在线，点生成邀请码一人一码。'
+  $countLabel.Location = New-Object System.Drawing.Point(24,60); $countLabel.Size = New-Object System.Drawing.Size(700,30)
+  $dlg.Controls.Add($countLabel)
+  $list = New-Object System.Windows.Forms.ListBox
+  $list.Location = New-Object System.Drawing.Point(24,96); $list.Size = New-Object System.Drawing.Size(700,380)
+  $list.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 13)
+  $dlg.Controls.Add($list)
+  $script:masterRows = @()
+  $refresh = New-Object System.Windows.Forms.Button
+  $refresh.Text = '刷新列表'; $refresh.Location = New-Object System.Drawing.Point(24,496); $refresh.Size = New-Object System.Drawing.Size(180,48); $refresh.FlatStyle = 'Flat'
+  $refresh.Add_Click({
+    $rows = Invoke-SupabaseRpc 'master_list' @{ p_email = $emBox.Text.Trim(); p_password = $pwBox.Text }
+    $list.Items.Clear(); $script:masterRows = @()
+    if ($null -eq $rows) { $countLabel.Text = '邮箱或密码不对，或连不上服务器。'; return }
+    if ($config.PSObject.Properties['masterEmail']) { $config.masterEmail = $emBox.Text.Trim() } else { $config | Add-Member -NotePropertyName masterEmail -NotePropertyValue $emBox.Text.Trim() }
+    try { Save-Config $config } catch {}
+    $script:masterRows = @($rows)
+    $countLabel.Text = "共 $($script:masterRows.Count) 台电脑。"
+    foreach ($r in $script:masterRows) {
+      $state = if ($r.paused) { '已暂停' } else { '正常' }
+      $online = '离线'
+      try { if (((Get-Date) - [datetime]$r.last_seen).TotalSeconds -lt 90) { $online = '在线' } } catch {}
+      [void]$list.Items.Add("$($r.name)｜$($r.computer)｜版本 $($r.version)｜$online｜最后报到 $($r.last_seen)｜$state")
+    }
+  })
+  $dlg.Controls.Add($refresh)
+  $pauseBtn = New-Object System.Windows.Forms.Button
+  $pauseBtn.Text = '暂停选中'; $pauseBtn.Location = New-Object System.Drawing.Point(224,496); $pauseBtn.Size = New-Object System.Drawing.Size(180,48); $pauseBtn.FlatStyle = 'Flat'
+  $pauseBtn.Add_Click({
+    if ($list.SelectedIndex -lt 0) { return }
+    $row = $script:masterRows[$list.SelectedIndex]
+    [void](Invoke-SupabaseRpc 'master_set_paused' @{ p_email = $emBox.Text.Trim(); p_password = $pwBox.Text; p_device = [string]$row.device_id; p_paused = $true })
+    $refresh.PerformClick()
+  })
+  $dlg.Controls.Add($pauseBtn)
+  $resumeBtn = New-Object System.Windows.Forms.Button
+  $resumeBtn.Text = '恢复选中'; $resumeBtn.Location = New-Object System.Drawing.Point(424,496); $resumeBtn.Size = New-Object System.Drawing.Size(180,48); $resumeBtn.FlatStyle = 'Flat'
+  $resumeBtn.Add_Click({
+    if ($list.SelectedIndex -lt 0) { return }
+    $row = $script:masterRows[$list.SelectedIndex]
+    [void](Invoke-SupabaseRpc 'master_set_paused' @{ p_email = $emBox.Text.Trim(); p_password = $pwBox.Text; p_device = [string]$row.device_id; p_paused = $false })
+    $refresh.PerformClick()
+  })
+  $dlg.Controls.Add($resumeBtn)
+  $inviteBtn = New-Object System.Windows.Forms.Button
+  $inviteBtn.Text = '生成邀请码'; $inviteBtn.Location = New-Object System.Drawing.Point(24,552); $inviteBtn.Size = New-Object System.Drawing.Size(220,48); $inviteBtn.FlatStyle = 'Flat'
+  $inviteBtn.Add_Click({
+    $code = Invoke-SupabaseRpc 'master_create_invite' @{ p_email = $emBox.Text.Trim(); p_password = $pwBox.Text }
+    if ($code) { [void][System.Windows.Forms.MessageBox]::Show("邀请码：$code`r`n一人一码，用过就绑那台电脑。把这个码发给对方。", '邀请码') }
+    else { $countLabel.Text = '生成失败：邮箱或密码不对，或连不上服务器。' }
+  })
+  $dlg.Controls.Add($inviteBtn)
+  [void]$dlg.ShowDialog($form)
+}
+Add-ActionButton '主端管理' 24 0 160 { Show-MasterPanel } "功能：主端管理`r`n看有几台电脑报到过、具体是谁、最后报到时间；可以暂停和恢复对方。`r`n对方每30秒自动报到。`r`n`r`n点「打开」进入，双击按钮也可以直接进入。" | Out-Null
+
+
 # ===== 分类横排（运行中+八类顶部横排，悬停切换；系统工具单独放最底下常显）=====
 $groups = @(
   @{ title='运行中'; items=@(); icons=@() },
@@ -1764,7 +1951,7 @@ $groups = @(
   @{ title='远程驱动'; items=@('向日葵','ToDesk','驱动总裁','NVIDIA App'); icons=@('向日葵','ToDesk') },
   @{ title='VPN'; items=@('SakuraCat'); icons=@('SakuraCat') }
 )
-$systemGroup = @{ title='系统工具'; items=@('硬件信息','相机设置','声音设置','安装相机控制软件','打开D盘','打开E盘','打开U盘','刷新运行状态','一键清临时缓存') }
+$systemGroup = @{ title='系统工具'; items=@('硬件信息','相机设置','声音设置','安装相机控制软件','打开D盘','打开E盘','打开U盘','刷新运行状态','一键清临时缓存','主端管理') }
 $gbw=[int](($script:contentW-32)/3); $gbh=48; $ggap=16; $growH=76
 $script:expandedGroup = '直播开播'
 $script:groupHeaders = [ordered]@{}
@@ -2358,4 +2545,5 @@ $timer.Add_Tick({ if ($form.WindowState -ne 'Minimized') { Refresh-Status } })
 $timer.Start()
 
 $form.ResumeLayout($true)
+$form.Add_Shown({ Start-Checkin })
 [System.Windows.Forms.Application]::Run($form)
