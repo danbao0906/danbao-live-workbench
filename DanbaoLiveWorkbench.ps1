@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.6'
+$script:WorkbenchVersion = '1.1.7'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -97,8 +97,10 @@ function Test-WorkbenchUpdate {
         if ($v -match '^\d+\.\d+\.\d+$') { $remoteVersion = $v; $script:UpdateBase = $base; break }
       } catch {}
     }
+    $script:RemoteVersion = $remoteVersion
     if (-not $remoteVersion) { return }
     if ([version]$remoteVersion -le [version]$script:WorkbenchVersion) { return }
+    if (-not $script:ApplyUpdateNow) { $script:UpdatePending = $true; return }
     $resp = Invoke-WebRequest -Uri "$script:UpdateBase/DanbaoLiveWorkbench.ps1" -UseBasicParsing -TimeoutSec 30
     $newCode = ([string]$resp.Content).TrimStart([char]0xFEFF)
     if ($newCode.Length -lt 50000) { return }
@@ -1783,7 +1785,16 @@ function Show-CheckinSetup {
     if($type -eq 'Button'){$c.FlatStyle='Flat'}
     $parent.Controls.Add($c); return $c
   }
-  $tip=Mk Label '左边主端，右边客端，鼠标放上去看。' 24 14 720 26 $dlg; $tip.TextAlign='MiddleCenter'
+  $verTip = "当前版本 v$script:WorkbenchVersion，已是新版本。左边主端，右边客端，鼠标放上去看。"
+  if ($script:UpdatePending -and $script:RemoteVersion) { $verTip = "当前版本 v$script:WorkbenchVersion，有新版本 v$script:RemoteVersion，正在自动更新，不用点。" }
+  $tip=Mk Label $verTip 24 14 720 26 $dlg; $tip.TextAlign='MiddleCenter'
+  if ($script:UpdatePending) {
+    $dlg.Add_Shown({
+      $ut = New-Object System.Windows.Forms.Timer; $ut.Interval = 900
+      $ut.Add_Tick({ $ut.Stop(); $script:ApplyUpdateNow = $true; Test-WorkbenchUpdate })
+      $ut.Start()
+    })
+  }
   $masterHead=Mk Button '主端' 24 48 352 52 $dlg
   $clientHead=Mk Button '客端' 388 48 352 52 $dlg
   foreach($hd in @($masterHead,$clientHead)){$hd.Font=New-Object System.Drawing.Font('Microsoft YaHei UI',16,[System.Drawing.FontStyle]::Bold)}
