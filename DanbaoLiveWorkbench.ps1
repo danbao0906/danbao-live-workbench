@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.0'
+$script:WorkbenchVersion = '1.1.2'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -1773,37 +1773,55 @@ function Get-DeviceId {
   return $id
 }
 function Show-CheckinSetup {
-  $dlg = New-Object System.Windows.Forms.Form
-  $dlg.Text = '第一次使用：填名字和邀请码'
-  $dlg.Size = New-Object System.Drawing.Size(460,300)
-  $dlg.StartPosition = 'CenterParent'
-  $dlg.BackColor = [System.Drawing.Color]::FromArgb(24,30,52)
-  $dlg.ForeColor = [System.Drawing.Color]::White
-  $dlg.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 12)
-  $lb = New-Object System.Windows.Forms.Label
-  $lb.Text = "填你的名字和主端给的邀请码。`r`n没有邀请码联系QQ：1595379405`r`n只报到名字、电脑名、版本号，不传文件和屏幕。"
-  $lb.Location = New-Object System.Drawing.Point(24,18); $lb.Size = New-Object System.Drawing.Size(400,70)
-  $dlg.Controls.Add($lb)
-  $nameBox = New-Object System.Windows.Forms.TextBox
-  $nameBox.Location = New-Object System.Drawing.Point(24,100); $nameBox.Size = New-Object System.Drawing.Size(400,32)
-  $dlg.Controls.Add($nameBox)
-  $codeBox = New-Object System.Windows.Forms.TextBox
-  $codeBox.Location = New-Object System.Drawing.Point(24,146); $codeBox.Size = New-Object System.Drawing.Size(400,32)
-  $dlg.Controls.Add($codeBox)
-  $ok = New-Object System.Windows.Forms.Button
-  $ok.Text = '保存'; $ok.Location = New-Object System.Drawing.Point(24,200); $ok.Size = New-Object System.Drawing.Size(180,44); $ok.FlatStyle = 'Flat'
-  $ok.Add_Click({ $dlg.Tag = @($nameBox.Text.Trim(), $codeBox.Text.Trim()); $dlg.DialogResult = 'OK'; $dlg.Close() })
-  $dlg.Controls.Add($ok)
-  $skip = New-Object System.Windows.Forms.Button
-  $skip.Text = '先跳过'; $skip.Location = New-Object System.Drawing.Point(244,200); $skip.Size = New-Object System.Drawing.Size(180,44); $skip.FlatStyle = 'Flat'
-  $skip.Add_Click({ $dlg.DialogResult = 'Cancel'; $dlg.Close() })
-  $dlg.Controls.Add($skip)
-  if ($dlg.ShowDialog($form) -eq 'OK' -and $dlg.Tag[0] -and $dlg.Tag[1]) {
-    foreach ($pair in @(@('checkinName',$dlg.Tag[0]), @('inviteCode',$dlg.Tag[1]))) {
-      if ($config.PSObject.Properties[$pair[0]]) { $config.($pair[0]) = $pair[1] } else { $config | Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1] }
+  $dlg=New-Object System.Windows.Forms.Form
+  $dlg.Text='左边主端，右边客端'; $dlg.Size=New-Object System.Drawing.Size(780,540); $dlg.StartPosition='CenterParent'
+  $dlg.BackColor=[System.Drawing.Color]::FromArgb(24,30,52); $dlg.ForeColor=[System.Drawing.Color]::White
+  $dlg.Font=New-Object System.Drawing.Font('Microsoft YaHei UI',12)
+  function Mk($type,$txt,$x,$y,$w,$h,$parent){
+    $c=New-Object System.Windows.Forms.$type; $c.Text=$txt
+    $c.Location=New-Object System.Drawing.Point($x,$y); $c.Size=New-Object System.Drawing.Size($w,$h)
+    if($type -eq 'Button'){$c.FlatStyle='Flat'}
+    $parent.Controls.Add($c); return $c
+  }
+  $tip=Mk Label '左边主端，右边客端，鼠标放上去看。' 24 14 720 26 $dlg; $tip.TextAlign='MiddleCenter'
+  $masterHead=Mk Button '主端' 24 48 352 52 $dlg
+  $clientHead=Mk Button '客端' 388 48 352 52 $dlg
+  foreach($hd in @($masterHead,$clientHead)){$hd.Font=New-Object System.Drawing.Font('Microsoft YaHei UI',16,[System.Drawing.FontStyle]::Bold)}
+  $masterPanel=Mk Panel '' 24 112 352 380 $dlg; $masterPanel.BackColor=[System.Drawing.Color]::FromArgb(32,44,78)
+  $clientPanel=Mk Panel '' 388 112 352 380 $dlg; $clientPanel.BackColor=[System.Drawing.Color]::FromArgb(32,44,78)
+  $blue=[System.Drawing.Color]::FromArgb(37,99,235); $grey=[System.Drawing.Color]::FromArgb(51,65,85)
+  $showMaster={ $masterPanel.Visible=$true; $clientPanel.Visible=$false; $masterHead.BackColor=$blue; $clientHead.BackColor=$grey }
+  $showClient={ $masterPanel.Visible=$false; $clientPanel.Visible=$true; $clientHead.BackColor=$blue; $masterHead.BackColor=$grey }
+  $masterHead.Add_MouseEnter($showMaster); $masterHead.Add_Click($showMaster); $masterPanel.Add_MouseEnter($showMaster)
+  $clientHead.Add_MouseEnter($showClient); $clientHead.Add_Click($showClient); $clientPanel.Add_MouseEnter($showClient)
+  [void](Mk Label "主端不用填邀请码。`r`n只生成邀请码。" 20 16 312 52 $masterPanel)
+  [void](Mk Label '填邮箱' 20 78 312 26 $masterPanel)
+  $emBox=Mk TextBox '' 20 106 312 34 $masterPanel
+  [void](Mk Label '填密码' 20 152 312 26 $masterPanel)
+  $pwBox=Mk TextBox '' 20 180 312 34 $masterPanel; $pwBox.UseSystemPasswordChar=$true
+  $skip=Mk Button '我是主端' 20 236 312 48 $masterPanel; $skip.BackColor=$blue; $skip.ForeColor=[System.Drawing.Color]::White
+  $skip.Add_Click({
+    $rows=Invoke-SupabaseRpc 'master_list' @{p_email=$emBox.Text.Trim();p_password=$pwBox.Text}
+    if($null -eq $rows){[void][System.Windows.Forms.MessageBox]::Show('主端邮箱或密码不对。','主端登录');return}
+    foreach($pair in @(@('isMaster',$true),@('masterEmail',$emBox.Text.Trim()),@('checkinName','主端'))){
+      if($config.PSObject.Properties[$pair[0]]){$config.($pair[0])=$pair[1]}else{$config|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1]}
     }
-    try { Save-Config $config } catch {}
-    return $true
+    try{Save-Config $config}catch{}
+    $dlg.Tag=@('主端','MASTER');$dlg.DialogResult='OK';$dlg.Close()
+  })
+  [void](Mk Label "必须填邀请码，不填用不了。`r`n没有邀请码联系QQ：1595379405`r`n只报到名字、电脑名、版本号。" 20 16 312 78 $clientPanel)
+  [void](Mk Label '填名字' 20 104 312 26 $clientPanel)
+  $nameBox=Mk TextBox '' 20 132 312 34 $clientPanel
+  [void](Mk Label '填邀请码' 20 178 312 26 $clientPanel)
+  $codeBox=Mk TextBox '' 20 206 312 34 $clientPanel
+  $ok=Mk Button '保存' 20 262 312 48 $clientPanel; $ok.BackColor=$blue; $ok.ForeColor=[System.Drawing.Color]::White
+  $ok.Add_Click({$dlg.Tag=@($nameBox.Text.Trim(),$codeBox.Text.Trim());$dlg.DialogResult='OK';$dlg.Close()})
+  & $showMaster
+  if($dlg.ShowDialog($form) -eq 'OK' -and $dlg.Tag[0] -and $dlg.Tag[1]){
+    foreach($pair in @(@('checkinName',$dlg.Tag[0]),@('inviteCode',$dlg.Tag[1]))){
+      if($config.PSObject.Properties[$pair[0]]){$config.($pair[0])=$pair[1]}else{$config|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1]}
+    }
+    try{Save-Config $config}catch{}; return $true
   }
   return $false
 }
@@ -1838,12 +1856,16 @@ function Invoke-Checkin($force) {
   $name = $null; $code = $null
   if ($config.PSObject.Properties['checkinName']) { $name = [string]$config.checkinName }
   if ($config.PSObject.Properties['inviteCode']) { $code = [string]$config.inviteCode }
+  if ($config.PSObject.Properties['isMaster'] -and $config.isMaster) { Set-PausedOverlay $false; return }
   if (-not $name -or -not $code) {
+    Set-PausedOverlay $true
     if (-not (Show-CheckinSetup)) { return }
+    if ($config.PSObject.Properties['isMaster'] -and $config.isMaster) { Set-PausedOverlay $false; return }
     $name = [string]$config.checkinName; $code = [string]$config.inviteCode
   }
   $res = Invoke-SupabaseRpc 'checkin' @{ p_device = (Get-DeviceId); p_name = $name; p_computer = $env:COMPUTERNAME; p_version = $script:WorkbenchVersion; p_invite = $code }
-  if ($null -ne $res) { Set-PausedOverlay ([bool]$res) }
+  if ($null -eq $res) { Set-PausedOverlay $true; return }
+  Set-PausedOverlay ([bool]$res)
 }
 function Start-Checkin {
   Invoke-Checkin $false
@@ -2547,3 +2569,4 @@ $timer.Start()
 $form.ResumeLayout($true)
 $form.Add_Shown({ Start-Checkin })
 [System.Windows.Forms.Application]::Run($form)
+#xxxxxxx
