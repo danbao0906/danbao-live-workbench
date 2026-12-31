@@ -91,7 +91,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.12'
+$script:WorkbenchVersion = '1.1.13'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -123,7 +123,7 @@ function Test-WorkbenchUpdate {
     [IO.File]::WriteAllText($selfPath, $newCode, (New-Object Text.UTF8Encoding($true)))
     $codeTxt = Join-Path $scriptDir '蛋抱直播工作台-代码.txt'
     if (Test-Path $codeTxt) { try { [IO.File]::WriteAllText($codeTxt, $newCode, (New-Object Text.UTF8Encoding($true))) } catch {} }
-    Start-Process 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"' + $selfPath + '"')) -WindowStyle Hidden
+    Start-Process 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $selfPath + '"'))
     exit
   } catch {}
 }
@@ -148,8 +148,8 @@ try {
     if ($lnkName -eq '蛋抱直播工作台.lnk' -and -not (Test-Path $lnkPath)) { continue }
     $lnk = $shell.CreateShortcut($lnkPath)
     $lnk.TargetPath = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
-    $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $selfShort + '"'
-    $lnk.WindowStyle = 7
+    $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $selfShort + '"'
+    $lnk.WindowStyle = 1
     $lnk.WorkingDirectory = $dirShort
     $lnk.Description = 'Danbao Workbench'
     if ($icoShort -and $icoShort -notmatch '[^\x00-\x7F]') { $lnk.IconLocation = "$icoShort,0" }
@@ -168,6 +168,8 @@ $formH = [math]::Min(820, $script:workArea.Height - 40)
 $form.ClientSize = New-Object System.Drawing.Size($formW, $formH)
 $form.MinimumSize = New-Object System.Drawing.Size([math]::Min(900,$script:workArea.Width-20), [math]::Min(650,$script:workArea.Height-20))
 $form.StartPosition = 'Manual'
+$form.WindowState = 'Normal'
+$form.ShowInTaskbar = $true
 $form.Location = New-Object System.Drawing.Point(($script:workArea.X + [int](($script:workArea.Width - $form.Width)/2)), ($script:workArea.Y + [int](($script:workArea.Height - $form.Height)/2)))
 $script:contentW = $form.ClientSize.Width - 48
 $script:sx = $script:contentW / 1232
@@ -1795,7 +1797,7 @@ function Get-DeviceId {
 }
 function Show-CheckinSetup {
   $dlg=New-Object System.Windows.Forms.Form
-  $dlg.Text='蛋抱工作台登录'; $dlg.Size=New-Object System.Drawing.Size(780,540); $dlg.StartPosition='CenterScreen'; $dlg.TopMost=$true; $dlg.MinimizeBox=$false; $dlg.MaximizeBox=$false
+  $dlg.Text='蛋抱工作台登录'; $dlg.Size=New-Object System.Drawing.Size(780,540); $dlg.StartPosition='CenterScreen'; $dlg.TopMost=$true; $dlg.WindowState='Normal'; $dlg.ShowInTaskbar=$true; $dlg.Add_Shown({ $dlg.WindowState='Normal'; $dlg.Activate(); $dlg.BringToFront() }); $dlg.MinimizeBox=$false; $dlg.MaximizeBox=$false
   $dlg.BackColor=[System.Drawing.Color]::FromArgb(24,30,52); $dlg.ForeColor=[System.Drawing.Color]::White
   $dlg.Font=New-Object System.Drawing.Font('Microsoft YaHei UI',12)
   function Mk($type,$txt,$x,$y,$w,$h,$parent){
@@ -2651,7 +2653,8 @@ $form.ResumeLayout($true)
 $form.Add_Shown({ Start-Checkin })
 # 每次打开先登录：左主端右客端，登录成功才进主界面；关掉登录就不打开
 $script:loggedIn=$false
-if(-not (Show-CheckinSetup)){ exit }
+try { ('login start ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) | Out-File (Join-Path $scriptDir 'start.log') -Encoding UTF8 -Append } catch {}
+if(-not (Show-CheckinSetup)){ try { 'login closed without ok' | Out-File (Join-Path $scriptDir 'start.log') -Encoding UTF8 -Append } catch {}; exit }
 # 客端系统工具不显示主端管理，只有主端有
 if(-not ($config.PSObject.Properties['isMaster'] -and $config.isMaster)){
   foreach($c in @($script:systemPanel.Controls)){ if($c.Text -eq '主端管理'){ $c.Visible=$false } }
