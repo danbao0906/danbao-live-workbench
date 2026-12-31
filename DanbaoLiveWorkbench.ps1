@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.2'
+$script:WorkbenchVersion = '1.1.3'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -1774,7 +1774,7 @@ function Get-DeviceId {
 }
 function Show-CheckinSetup {
   $dlg=New-Object System.Windows.Forms.Form
-  $dlg.Text='左边主端，右边客端'; $dlg.Size=New-Object System.Drawing.Size(780,540); $dlg.StartPosition='CenterParent'
+  $dlg.Text='蛋抱工作台登录：左边主端，右边客端'; $dlg.Size=New-Object System.Drawing.Size(780,540); $dlg.StartPosition='CenterScreen'; $dlg.TopMost=$true; $dlg.MinimizeBox=$false; $dlg.MaximizeBox=$false
   $dlg.BackColor=[System.Drawing.Color]::FromArgb(24,30,52); $dlg.ForeColor=[System.Drawing.Color]::White
   $dlg.Font=New-Object System.Drawing.Font('Microsoft YaHei UI',12)
   function Mk($type,$txt,$x,$y,$w,$h,$parent){
@@ -1790,13 +1790,14 @@ function Show-CheckinSetup {
   $masterPanel=Mk Panel '' 24 112 352 380 $dlg; $masterPanel.BackColor=[System.Drawing.Color]::FromArgb(32,44,78)
   $clientPanel=Mk Panel '' 388 112 352 380 $dlg; $clientPanel.BackColor=[System.Drawing.Color]::FromArgb(32,44,78)
   $blue=[System.Drawing.Color]::FromArgb(37,99,235); $grey=[System.Drawing.Color]::FromArgb(51,65,85)
-  $showMaster={ $masterPanel.Visible=$true; $clientPanel.Visible=$false; $masterHead.BackColor=$blue; $clientHead.BackColor=$grey }
-  $showClient={ $masterPanel.Visible=$false; $clientPanel.Visible=$true; $clientHead.BackColor=$blue; $masterHead.BackColor=$grey }
+  $script:loginSide='master'
+  $showMaster={ $script:loginSide='master'; $masterPanel.Visible=$true; $clientPanel.Visible=$true; $masterHead.BackColor=$blue; $clientHead.BackColor=$grey; foreach($c in $masterPanel.Controls){$c.Enabled=$true}; foreach($c in $clientPanel.Controls){$c.Enabled=$false} }
+  $showClient={ $script:loginSide='client'; $masterPanel.Visible=$true; $clientPanel.Visible=$true; $clientHead.BackColor=$blue; $masterHead.BackColor=$grey; foreach($c in $clientPanel.Controls){$c.Enabled=$true}; foreach($c in $masterPanel.Controls){$c.Enabled=$false} }
   $masterHead.Add_MouseEnter($showMaster); $masterHead.Add_Click($showMaster); $masterPanel.Add_MouseEnter($showMaster)
   $clientHead.Add_MouseEnter($showClient); $clientHead.Add_Click($showClient); $clientPanel.Add_MouseEnter($showClient)
   [void](Mk Label "主端不用填邀请码。`r`n只生成邀请码。" 20 16 312 52 $masterPanel)
   [void](Mk Label '填邮箱' 20 78 312 26 $masterPanel)
-  $emBox=Mk TextBox '' 20 106 312 34 $masterPanel
+  $emBox=Mk TextBox '' 20 106 312 34 $masterPanel; if($config.PSObject.Properties['masterEmail']){$emBox.Text=[string]$config.masterEmail}
   [void](Mk Label '填密码' 20 152 312 26 $masterPanel)
   $pwBox=Mk TextBox '' 20 180 312 34 $masterPanel; $pwBox.UseSystemPasswordChar=$true
   $skip=Mk Button '我是主端' 20 236 312 48 $masterPanel; $skip.BackColor=$blue; $skip.ForeColor=[System.Drawing.Color]::White
@@ -1807,17 +1808,28 @@ function Show-CheckinSetup {
       if($config.PSObject.Properties[$pair[0]]){$config.($pair[0])=$pair[1]}else{$config|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1]}
     }
     try{Save-Config $config}catch{}
-    $dlg.Tag=@('主端','MASTER');$dlg.DialogResult='OK';$dlg.Close()
+    $script:loggedIn=$true; $dlg.Tag=@('主端','MASTER');$dlg.DialogResult='OK';$dlg.Close()
   })
   [void](Mk Label "必须填邀请码，不填用不了。`r`n没有邀请码联系QQ：1595379405`r`n只报到名字、电脑名、版本号。" 20 16 312 78 $clientPanel)
   [void](Mk Label '填名字' 20 104 312 26 $clientPanel)
-  $nameBox=Mk TextBox '' 20 132 312 34 $clientPanel
+  $nameBox=Mk TextBox '' 20 132 312 34 $clientPanel; if($config.PSObject.Properties['checkinName'] -and $config.checkinName -ne '主端'){$nameBox.Text=[string]$config.checkinName}
   [void](Mk Label '填邀请码' 20 178 312 26 $clientPanel)
   $codeBox=Mk TextBox '' 20 206 312 34 $clientPanel
-  $ok=Mk Button '保存' 20 262 312 48 $clientPanel; $ok.BackColor=$blue; $ok.ForeColor=[System.Drawing.Color]::White
-  $ok.Add_Click({$dlg.Tag=@($nameBox.Text.Trim(),$codeBox.Text.Trim());$dlg.DialogResult='OK';$dlg.Close()})
+  $ok=Mk Button '登录进入' 20 262 312 48 $clientPanel; $ok.BackColor=$blue; $ok.ForeColor=[System.Drawing.Color]::White
+  $ok.Add_Click({
+    $nm=$nameBox.Text.Trim(); $cd=$codeBox.Text.Trim()
+    if(-not $nm -or -not $cd){[void][System.Windows.Forms.MessageBox]::Show('名字和邀请码都要填，不填用不了。没有邀请码联系QQ：1595379405','客端登录');return}
+    $res=Invoke-SupabaseRpc 'checkin' @{p_device=(Get-DeviceId);p_name=$nm;p_computer=$env:COMPUTERNAME;p_version=$script:WorkbenchVersion;p_invite=$cd}
+    if($null -eq $res){[void][System.Windows.Forms.MessageBox]::Show('邀请码不对，或连不上服务器。没有邀请码联系QQ：1595379405','客端登录');return}
+    if([bool]$res){[void][System.Windows.Forms.MessageBox]::Show('已被主端暂停，请联系主端恢复。','客端登录');return}
+    foreach($pair in @(@('isMaster',$false),@('checkinName',$nm),@('inviteCode',$cd))){
+      if($config.PSObject.Properties[$pair[0]]){$config.($pair[0])=$pair[1]}else{$config|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1]}
+    }
+    try{Save-Config $config}catch{}
+    $script:loggedIn=$true; $dlg.Tag=@($nm,$cd);$dlg.DialogResult='OK';$dlg.Close()
+  })
   & $showMaster
-  if($dlg.ShowDialog($form) -eq 'OK' -and $dlg.Tag[0] -and $dlg.Tag[1]){
+  if($dlg.ShowDialog() -eq 'OK' -and $dlg.Tag[0] -and $dlg.Tag[1]){
     foreach($pair in @(@('checkinName',$dlg.Tag[0]),@('inviteCode',$dlg.Tag[1]))){
       if($config.PSObject.Properties[$pair[0]]){$config.($pair[0])=$pair[1]}else{$config|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1]}
     }
@@ -1856,11 +1868,11 @@ function Invoke-Checkin($force) {
   $name = $null; $code = $null
   if ($config.PSObject.Properties['checkinName']) { $name = [string]$config.checkinName }
   if ($config.PSObject.Properties['inviteCode']) { $code = [string]$config.inviteCode }
-  if ($config.PSObject.Properties['isMaster'] -and $config.isMaster) { Set-PausedOverlay $false; return }
-  if (-not $name -or -not $code) {
+  if ($script:loggedIn -and $config.PSObject.Properties['isMaster'] -and $config.isMaster) { Set-PausedOverlay $false; return }
+  if (-not $script:loggedIn -or -not $name -or -not $code) {
     Set-PausedOverlay $true
     if (-not (Show-CheckinSetup)) { return }
-    if ($config.PSObject.Properties['isMaster'] -and $config.isMaster) { Set-PausedOverlay $false; return }
+    if ($script:loggedIn -and $config.PSObject.Properties['isMaster'] -and $config.isMaster) { Set-PausedOverlay $false; return }
     $name = [string]$config.checkinName; $code = [string]$config.inviteCode
   }
   $res = Invoke-SupabaseRpc 'checkin' @{ p_device = (Get-DeviceId); p_name = $name; p_computer = $env:COMPUTERNAME; p_version = $script:WorkbenchVersion; p_invite = $code }
@@ -2568,5 +2580,8 @@ $timer.Start()
 
 $form.ResumeLayout($true)
 $form.Add_Shown({ Start-Checkin })
+# 每次打开先登录：左主端右客端，登录成功才进主界面；关掉登录就不打开
+$script:loggedIn=$false
+if(-not (Show-CheckinSetup)){ exit }
 [System.Windows.Forms.Application]::Run($form)
 #xxxxxxx
