@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.4'
+$script:WorkbenchVersion = '1.1.5'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -2606,5 +2606,12 @@ $form.Add_Shown({ Start-Checkin })
 # 每次打开先登录：左主端右客端，登录成功才进主界面；关掉登录就不打开
 $script:loggedIn=$false
 if(-not (Show-CheckinSetup)){ exit }
+# 客端系统工具不显示主端管理，只有主端有
+if(-not ($config.PSObject.Properties['isMaster'] -and $config.isMaster)){
+  foreach($c in @($script:systemPanel.Controls)){ if($c.Text -eq '主端管理'){ $c.Visible=$false } }
+  $script:systemHeight = 3*$growH
+  $script:systemPanel.Size = New-Object System.Drawing.Size($script:contentW, $script:systemHeight)
+  Update-GroupLayout
+}
 [System.Windows.Forms.Application]::Run($form)
 #xxxxxxx
