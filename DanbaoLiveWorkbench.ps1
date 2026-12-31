@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.7'
+$script:WorkbenchVersion = '1.1.8'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -2628,5 +2628,22 @@ if(-not ($config.PSObject.Properties['isMaster'] -and $config.isMaster)){
   $script:systemPanel.Size = New-Object System.Drawing.Size($script:contentW, $script:systemHeight)
   Update-GroupLayout
 }
+# 右下角托盘图标
+try {
+  $script:trayIcon = New-Object System.Windows.Forms.NotifyIcon
+  $icoPath2 = Join-Path $scriptDir '蛋抱直播工作台.ico'
+  if (Test-Path $icoPath2) { $script:trayIcon.Icon = New-Object System.Drawing.Icon($icoPath2) }
+  else { $script:trayIcon.Icon = [System.Drawing.SystemIcons]::Application }
+  $script:trayIcon.Text = "蛋抱工作台 v$script:WorkbenchVersion"
+  $script:trayIcon.Visible = $true
+  $trayMenu = New-Object System.Windows.Forms.ContextMenuStrip
+  $openItem = $trayMenu.Items.Add('打开工作台')
+  $openItem.Add_Click({ $form.WindowState='Normal'; $form.Show(); $form.Activate(); $form.BringToFront() })
+  $exitItem = $trayMenu.Items.Add('退出工作台')
+  $exitItem.Add_Click({ $script:trayIcon.Visible=$false; $form.Close() })
+  $script:trayIcon.ContextMenuStrip = $trayMenu
+  $script:trayIcon.Add_DoubleClick({ $form.WindowState='Normal'; $form.Show(); $form.Activate(); $form.BringToFront() })
+  $form.Add_FormClosing({ try { $script:trayIcon.Visible=$false; $script:trayIcon.Dispose() } catch {} })
+} catch {}
 [System.Windows.Forms.Application]::Run($form)
 #xxxxxxx
