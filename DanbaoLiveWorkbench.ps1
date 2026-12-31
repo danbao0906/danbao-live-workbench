@@ -1,4 +1,5 @@
 ﻿# 蛋抱工作台 - 一键开播 / 设备检查 / 参数备忘
+try { ('script start ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) | Out-File (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'start.log') -Encoding UTF8 -Append } catch {}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
