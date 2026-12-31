@@ -82,7 +82,7 @@ function Save-Config($cfg) {
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.8'
+$script:WorkbenchVersion = '1.1.9'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -1776,7 +1776,7 @@ function Get-DeviceId {
 }
 function Show-CheckinSetup {
   $dlg=New-Object System.Windows.Forms.Form
-  $dlg.Text='蛋抱工作台登录：左边主端，右边客端'; $dlg.Size=New-Object System.Drawing.Size(780,540); $dlg.StartPosition='CenterScreen'; $dlg.TopMost=$true; $dlg.MinimizeBox=$false; $dlg.MaximizeBox=$false
+  $dlg.Text='蛋抱工作台登录'; $dlg.Size=New-Object System.Drawing.Size(780,540); $dlg.StartPosition='CenterScreen'; $dlg.TopMost=$true; $dlg.MinimizeBox=$false; $dlg.MaximizeBox=$false
   $dlg.BackColor=[System.Drawing.Color]::FromArgb(24,30,52); $dlg.ForeColor=[System.Drawing.Color]::White
   $dlg.Font=New-Object System.Drawing.Font('Microsoft YaHei UI',12)
   function Mk($type,$txt,$x,$y,$w,$h,$parent){
@@ -1824,13 +1824,13 @@ function Show-CheckinSetup {
     $script:loggedIn=$true; $dlg.Tag=@('主端','MASTER');$dlg.DialogResult='OK';$dlg.Close()
   })
   [void](Mk Label "必须填邀请码，不填用不了。`r`n没有邀请码联系QQ：1595379405`r`n只报到名字、电脑名、版本号。" 20 16 312 78 $clientPanel)
-  [void](Mk Label '填名字' 20 104 312 26 $clientPanel)
-  $nameBox=Mk TextBox '' 20 132 312 34 $clientPanel; if($config.PSObject.Properties['checkinName'] -and $config.checkinName -ne '主端'){$nameBox.Text=[string]$config.checkinName}
-  [void](Mk Label '填邀请码' 20 178 312 26 $clientPanel)
-  $codeBox=Mk TextBox '' 20 206 252 34 $clientPanel; $codeBox.UseSystemPasswordChar=$true
-  $codeEye=Mk Button '显示' 280 206 52 34 $clientPanel
+  [void](Mk Label '填名字' 20 78 312 26 $clientPanel)
+  $nameBox=Mk TextBox '' 20 106 312 34 $clientPanel; if($config.PSObject.Properties['checkinName'] -and $config.checkinName -ne '主端'){$nameBox.Text=[string]$config.checkinName}
+  [void](Mk Label '填邀请码' 20 152 312 26 $clientPanel)
+  $codeBox=Mk TextBox '' 20 180 252 34 $clientPanel; $codeBox.UseSystemPasswordChar=$true
+  $codeEye=Mk Button '显示' 280 180 52 34 $clientPanel
   $codeEye.Add_Click({ if($codeBox.UseSystemPasswordChar){$codeBox.UseSystemPasswordChar=$false;$codeEye.Text='隐藏'}else{$codeBox.UseSystemPasswordChar=$true;$codeEye.Text='显示'} })
-  $ok=Mk Button '登录进入' 20 262 312 48 $clientPanel; $ok.BackColor=$blue; $ok.ForeColor=[System.Drawing.Color]::White
+  $ok=Mk Button '登录进入' 20 236 312 48 $clientPanel; $ok.BackColor=$blue; $ok.ForeColor=[System.Drawing.Color]::White
   $ok.Add_Click({
     $nm=$nameBox.Text.Trim(); $cd=$codeBox.Text.Trim()
     if(-not $nm -or -not $cd){[void][System.Windows.Forms.MessageBox]::Show('名字和邀请码都要填，不填用不了。没有邀请码联系QQ：1595379405','客端登录');return}
