@@ -89,10 +89,17 @@ function Load-Config {
 function Save-Config($cfg) {
   $cfg | ConvertTo-Json -Depth 5 | Out-File $configPath -Encoding UTF8
 }
+function Get-WorkbenchIconPath {
+  foreach ($n in @('workbench.ico','蛋抱工作台.ico','蛋抱直播工作台.ico')) {
+    $ip = Join-Path $scriptDir $n
+    if (Test-Path $ip) { return $ip }
+  }
+  return $null
+}
 $config = Load-Config
 
 # 版本号和自动更新：打开时联网查公开仓库，有新版下载覆盖自己并重启；查不到不影响使用
-$script:WorkbenchVersion = '1.1.15'
+$script:WorkbenchVersion = '1.1.18'
 $script:UpdateRepo = 'danbao0906/danbao-live-workbench'
 $script:SelfPath = $MyInvocation.MyCommand.Path
 function Test-WorkbenchUpdate {
@@ -124,7 +131,8 @@ function Test-WorkbenchUpdate {
     [IO.File]::WriteAllText($selfPath, $newCode, (New-Object Text.UTF8Encoding($true)))
     $codeTxt = Join-Path $scriptDir '蛋抱直播工作台-代码.txt'
     if (Test-Path $codeTxt) { try { [IO.File]::WriteAllText($codeTxt, $newCode, (New-Object Text.UTF8Encoding($true))) } catch {} }
-    Start-Process 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $selfPath + '"'))
+    $restartEnc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '" + ($selfPath -replace "'","''") + "'"))
+    Start-Process 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$restartEnc)
     exit
   } catch {}
 }
@@ -133,6 +141,7 @@ Test-WorkbenchUpdate
 # 每次打开修复桌面/自启动快捷方式：照片图标 + 双击能开
 # 快捷方式参数和图标路径只用纯英文：启动路径用 EncodedCommand 编码（中文安装目录/中文用户名也不会变问号），图标复制到 Public 英文目录
 try {
+  if ($env:DANBAO_NO_SHORTCUT -eq '1') { throw 'skip shortcut repair' }
   $desktopDir = [Environment]::GetFolderPath('Desktop')
   $startupDir = [Environment]::GetFolderPath('Startup')
   $icoSrc = Join-Path $scriptDir 'workbench.ico'
@@ -148,7 +157,7 @@ try {
       Copy-Item $icoSrc $iconPath -Force
     } catch { $iconPath = $icoSrc }
   } else { $iconPath = $null }
-  if ($iconPath -and $iconPath -match '[^\x00-\x7F]') { $iconPath = $null }
+  # 图标路径含中文也能用：快捷方式在本进程里用 Unicode 写，不走命令行，不会变问号
   $workDir = 'C:\Windows'
   if ($iconDir -notmatch '[^\x00-\x7F]' -and (Test-Path $iconDir)) { $workDir = $iconDir }
   $selfPathEsc = $MyInvocation.MyCommand.Path -replace "'", "''"
@@ -158,7 +167,8 @@ try {
   $shell = New-Object -ComObject WScript.Shell
   $lnkTargets = @()
   if ($desktopDir) {
-    $lnkTargets += (Join-Path $desktopDir '蛋抱工作台.lnk')
+    $deskLnk = Join-Path $desktopDir '蛋抱工作台.lnk'
+    if (Test-Path $deskLnk) { $lnkTargets += $deskLnk }
     $oldLnk = Join-Path $desktopDir '蛋抱直播工作台.lnk'
     if (Test-Path $oldLnk) { $lnkTargets += $oldLnk }
   }
@@ -168,6 +178,13 @@ try {
   }
   foreach ($lnkPath in $lnkTargets) {
     $lnk = $shell.CreateShortcut($lnkPath)
+    # 图标没坏就不重写：反复重写指向脚本的快捷方式会被安全软件当可疑文件删掉，桌面图标就没了
+    $curTarget = $lnk.TargetPath
+    $curArgs = $lnk.Arguments
+    $curIcon = $lnk.IconLocation
+    $targetOk = $curTarget -and (Test-Path $curTarget) -and ($curTarget -notmatch '\?') -and (($curArgs -match 'EncodedCommand') -or ($curTarget -like '*启动工作台.bat'))
+    $iconOk = $curIcon -and ($curIcon -match 'workbench\.ico') -and ($curIcon -notmatch '\?')
+    if ($targetOk -and $iconOk) { continue }
     $lnk.TargetPath = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
     $lnk.Arguments = $lnkArgs
     $lnk.WindowStyle = 1
@@ -211,8 +228,8 @@ $form.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 10)
 $form.AutoScroll = $true
 $form.AutoScrollMinSize = New-Object System.Drawing.Size($form.ClientSize.Width, 1500)
 try {
-  $icoPath = Join-Path $scriptDir '蛋抱直播工作台.ico'
-  if (Test-Path $icoPath) { $form.Icon = New-Object System.Drawing.Icon($icoPath) }
+  $icoPath = Get-WorkbenchIconPath
+  if ($icoPath) { $form.Icon = New-Object System.Drawing.Icon($icoPath) }
 } catch {}
 
 $title = New-Object System.Windows.Forms.Label
@@ -1806,7 +1823,8 @@ function Invoke-SupabaseRpc($fn, $body) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $headers = @{ apikey = $script:SupabaseAnonKey; Authorization = "Bearer $script:SupabaseAnonKey" }
     $json = $body | ConvertTo-Json -Depth 5
-    return Invoke-RestMethod -Uri "$script:SupabaseUrl/rest/v1/rpc/$fn" -Method Post -Headers $headers -ContentType 'application/json' -Body $json -TimeoutSec 8
+    $result = Invoke-RestMethod -Uri "$script:SupabaseUrl/rest/v1/rpc/$fn" -Method Post -Headers $headers -ContentType 'application/json' -Body $json -TimeoutSec 8
+    return ,$result
   } catch { return $null }
 }
 function Get-DeviceId {
@@ -1945,7 +1963,7 @@ function Invoke-Checkin($force) {
     $name = [string]$config.checkinName; $code = [string]$config.inviteCode
   }
   $res = Invoke-SupabaseRpc 'checkin' @{ p_device = (Get-DeviceId); p_name = $name; p_computer = $env:COMPUTERNAME; p_version = $script:WorkbenchVersion; p_invite = $code }
-  if ($null -eq $res) { Set-PausedOverlay $true; return }
+  if ($null -eq $res) { return }
   Set-PausedOverlay ([bool]$res)
 }
 function Start-Checkin {
@@ -2686,8 +2704,8 @@ if(-not ($config.PSObject.Properties['isMaster'] -and $config.isMaster)){
 # 右下角托盘图标
 try {
   $script:trayIcon = New-Object System.Windows.Forms.NotifyIcon
-  $icoPath2 = Join-Path $scriptDir '蛋抱直播工作台.ico'
-  if (Test-Path $icoPath2) { $script:trayIcon.Icon = New-Object System.Drawing.Icon($icoPath2) }
+  $icoPath2 = Get-WorkbenchIconPath
+  if ($icoPath2) { $script:trayIcon.Icon = New-Object System.Drawing.Icon($icoPath2) }
   else { $script:trayIcon.Icon = [System.Drawing.SystemIcons]::Application }
   $script:trayIcon.Text = "蛋抱工作台 v$script:WorkbenchVersion"
   $script:trayIcon.Visible = $true
@@ -2701,4 +2719,3 @@ try {
   $form.Add_FormClosing({ try { $script:trayIcon.Visible=$false; $script:trayIcon.Dispose() } catch {} })
 } catch {}
 [System.Windows.Forms.Application]::Run($form)
-#xxxxxxx
